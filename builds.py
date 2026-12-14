@@ -1,9 +1,11 @@
-"""Local immutable builds, PoB share format and native XML edits."""
+"""Shared PoB builds, share format and native XML edits."""
 import base64
 import binascii
 import html
+import os
 from pathlib import Path
 import re
+import stat
 from urllib.parse import parse_qs, urlencode, urlsplit, unquote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import uuid
@@ -13,7 +15,14 @@ import zlib
 from defusedxml.ElementTree import fromstring
 
 BASE = Path(__file__).resolve().parent
+INBOX = BASE / "builds/inbox"
+ORIGINALS = BASE / "builds/originals"
+LIBRARY_PATH = BASE / ".local/builds-path.txt"
 LIBRARY = BASE / "builds"
+if LIBRARY_PATH.exists():
+    LIBRARY = Path(LIBRARY_PATH.read_text(encoding="utf-8-sig").strip())
+    if not LIBRARY.is_absolute() or not LIBRARY.is_dir():
+        raise ValueError("Set .local/builds-path.txt to an existing absolute PoB folder")
 LIMIT = 16 * 1024 * 1024
 
 
@@ -101,31 +110,79 @@ def code(xml):
     return base64.urlsafe_b64encode(zlib.compress(xml)).decode()
 
 
+def check_part(name):
+    if (not name.strip() or name.endswith((" ", ".")) or re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
+            or re.fullmatch(r"(?i:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[\d¹²³])", name.partition(".")[0].rstrip())):
+        raise ValueError("Use relative library names separated by '/'")
+
+
+def linked(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def allowed_folder(path):
+    return not linked(path) and path.resolve() not in (INBOX.resolve(), ORIGINALS.resolve())
+
+
+def library_folder(folder):
+    path = LIBRARY
+    if folder:
+        for part in folder.split("/"):
+            check_part(part)
+            path /= part
+            if not allowed_folder(path):
+                raise ValueError("Linked and internal folders are not available")
+    return path
+
+
+def library_entries():
+    builds, folders = [], []
+    for base, dirs, files in os.walk(LIBRARY):
+        parent = Path(base)
+        dirs[:] = [d for d in dirs if allowed_folder(parent / d)]
+        folders.extend((parent / d).relative_to(LIBRARY).as_posix() for d in dirs)
+        for name in files:
+            file = parent / name
+            if file.suffix.lower() == ".xml" and not linked(file) and file.is_file():
+                builds.append(file)
+    builds.sort(key=lambda f: -f.stat().st_mtime)
+    return [f.relative_to(LIBRARY).with_suffix("").as_posix() for f in builds], sorted(folders)
+
+
 def read(name, folder=LIBRARY):
-    if (not re.fullmatch(r"[\w -]{1,100}", name) or name != name.strip()
-            or re.fullmatch(r"(?i:con|prn|aux|nul|com\d|lpt\d)", name)):
-        raise ValueError("Use a build name without extension, letters/digits/spaces/_/- only")
-    file = folder / (name + ".xml")
-    if file.resolve().parent != folder.resolve() or not file.is_file() or file.stat().st_size > LIMIT:
+    subdir, sep, stem = name.rpartition("/")
+    check_part(stem)
+    if sep:
+        if not subdir or folder == INBOX:
+            raise ValueError("Invalid build ID")
+        parent = library_folder(subdir)
+        if folder == LIBRARY:
+            folder = parent
+    file = folder / (stem + ".xml")
+    if linked(file) or file.resolve().parent != folder.resolve() or not file.is_file() or file.stat().st_size > LIMIT:
         raise ValueError("Invalid local file")
     xml = file.read_bytes()
     parse(xml)
     return xml
 
 
-def store(xml, title, original=None):
+def store(xml, title, original=None, folder=""):
     parse(xml)
     slug = re.sub(r"[^\w -]", "_", title).strip()[:70]
     key = (slug or "build") + "-" + uuid.uuid4().hex[:12]
-    LIBRARY.mkdir(exist_ok=True)
+    target = library_folder(folder)
+    target.mkdir(parents=True, exist_ok=True)
     if original is not None:
-        folder = LIBRARY / "originals"
-        folder.mkdir(exist_ok=True)
-        with (folder / (key + ".xml")).open("xb") as f:
+        ORIGINALS.mkdir(parents=True, exist_ok=True)
+        with (ORIGINALS / (key + ".xml")).open("xb") as f:
             f.write(original)
-    with (LIBRARY / (key + ".xml")).open("xb") as f:
+    with (target / (key + ".xml")).open("xb") as f:
         f.write(xml)
-    return key
+    return (target / key).relative_to(LIBRARY).as_posix()
 
 
 def active(root, section, kind):
