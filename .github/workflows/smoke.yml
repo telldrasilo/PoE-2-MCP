@@ -1,0 +1,25 @@
+name: Native PoB smoke (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      share_url:
+        description: Optional current PoE2 poe.ninja /pob/ share link
+        required: false
+        type: string
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pob2-mcp .
+      - name: Native blank build and round trip
+        run: |
+          docker run --rm pob2-mcp python server.py new > /tmp/build.json
+          CODE=$(python -c 'import json; print(json.load(open("/tmp/build.json"))["code"])')
+          docker run --rm pob2-mcp python server.py inspect "$CODE" > /tmp/stats.json
+          python -c 'import json; d=json.load(open("/tmp/stats.json")); assert d["stats"] and d["build"]; print(d["engine_revision"], d["build"])'
+      - name: Optional public build
+        if: inputs.share_url != ''
+        env:
+          SHARE_URL: ${{ inputs.share_url }}
+        run: docker run --rm pob2-mcp python server.py inspect "$SHARE_URL"
