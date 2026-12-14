@@ -22,6 +22,7 @@ import tunnel
 BG, PANEL, LINE = "#10161f", "#192330", "#334155"
 TEXT, DIM, GOLD, OK, RED = "#f2f4f7", "#aebdce", "#efc788", "#70dcb7", "#ff9f96"
 NAME = "PoE-2-MCP"
+ICON = m.ROOT / "assets" / "PoE-2-MCP.ico"
 
 
 def shortcut():
@@ -35,6 +36,7 @@ def shortcut():
     link.TargetPath = str(exe)
     link.Arguments = f'"{m.ROOT / "launcher.py"}"'
     link.WorkingDirectory = str(m.ROOT)
+    link.IconLocation = f"{ICON},0"
     link.Description = "Path of Building для PoE2 и частный туннель ChatGPT"
     link.Save()
     print(path)
@@ -86,6 +88,7 @@ class Launcher:
     def __init__(self, root):
         self.root = root
         root.title(NAME)
+        root.iconbitmap(str(ICON))
         root.configure(bg=BG)
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)

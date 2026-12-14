@@ -15,6 +15,8 @@ python manage.py shortcut
 
 ### Частный плагин
 
+Для загрузки в ChatGPT используйте [иконку плагина 256 × 256](../assets/PoE-2-MCP.png). В папке проекта это `assets\PoE-2-MCP.png`.
+
 1. В [Platform → Tunnels](https://platform.openai.com/settings/organization/tunnels) создайте туннель для нужного рабочего пространства ChatGPT. Для создания нужны Tunnels Read + Manage. Подготовьте [ограниченный runtime API key](https://platform.openai.com/settings/organization/api-keys) с Tunnels Read + Use. Право Read + Use нужно и создателю плагина.
 2. В лаунчере оставьте флажок подключения включённым, введите ID `tunnel_…` и runtime API key. Нажмите **Запустить**. Дождитесь статусов **Работает** и **Готов**. Первый означает, что ответил именно запущенный сервер, второй отражает ответ /readyz официального клиента.
 3. В [ChatGPT Plugins](https://chatgpt.com/plugins) выберите **+ → Add custom MCP server → Connection → Tunnel** и тот же туннель. Имя **PoE-2-MCP**, описание «Локальный Path of Building для PoE2», Authentication **No authentication** для локального MCP. Прочитайте предупреждение и выберите **Create as a plugin**. Отдельный архив плагина не нужен. В чате подключите плагин и попросите вызвать `list_builds`, затем найти Spark в `game_data`.
