@@ -86,20 +86,21 @@ def save(result, title, original=None):
 
 @mcp.tool(annotations=READ)
 def list_builds(query: str = "", offset: int = 0) -> dict[str, Any]:
-    """List saved build IDs newest first and local inbox/*.xml file stems for import. Offset in builds."""
-    entries = sorted(b.LIBRARY.glob("*.xml"), key=lambda f: -f.stat().st_mtime)
+    """List active library XML names (build IDs without extension) newest first, plus the separate import inbox."""
+    files = (p for p in b.LIBRARY.glob("*.xml") if not p.is_symlink() and p.is_file())
+    entries = sorted(files, key=lambda f: -f.stat().st_mtime)
     keys = [f.stem for f in entries if query.casefold() in f.stem.casefold()]
     return {"pob": runtime()[1], "builds": keys[offset:offset+100], "total": len(keys),
-            "inbox": [p.stem for p in (b.LIBRARY / "inbox").glob("*.xml")]}
+            "inbox": [p.stem for p in b.INBOX.glob("*.xml")]}
 
 
 @mcp.tool(annotations=IMPORT)
 def import_build(source: str, title: str = "", migrate: bool = False) -> dict[str, Any]:
     """Import PoE2 code, XML, 'file:stem' from builds/inbox, 'original:build_id', public poe.ninja PoE2 share, ladder profile or pob2://poeninja URI. Preserve original XML. migrate explicitly converts old builds/trees via PoB."""
     if source.startswith("file:"):
-        xml = b.read(source[5:], b.LIBRARY / "inbox")
+        xml = b.read(source[5:], b.INBOX)
     elif source.startswith("original:"):
-        xml = b.read(source[9:], b.LIBRARY / "originals")
+        xml = b.read(source[9:], b.ORIGINALS)
     else:
         xml = b.decode(source)
     return save(run(xml, save=True, migrate=migrate, edit=migrate), title, xml)
@@ -108,7 +109,7 @@ def import_build(source: str, title: str = "", migrate: bool = False) -> dict[st
 @mcp.tool(annotations=READ)
 def inspect_build(build_id: str, path: str = "Build", offset: int = 0, original: bool = False) -> dict[str, Any]:
     """Read saved XML. Relative ElementTree path e.g. Tree, Items/Item[@id='1'], Skills/SkillSet/Skill[2], Config, Calcs, or . for all. 1-based indices. Follow next character offset."""
-    xml = b.read(build_id, b.LIBRARY / "originals" if original else b.LIBRARY)
+    xml = b.read(build_id, b.ORIGINALS if original else b.LIBRARY)
     root = b.parse(xml)
     elements = root.findall(path)
     if not elements:
@@ -209,8 +210,8 @@ def compare(before: str, after: str, stats: list[str] | None = None,
 @mcp.tool(annotations=READ)
 def export_build(build_id: str, format: Literal["code", "xml"] = "code",
                  offset: int = 0, original: bool = False) -> dict[str, Any]:
-    """Export native saved PoB code or XML, or untouched imported XML/code. Join text chunks using next. The .xml file is already in builds/."""
-    xml = b.read(build_id, b.LIBRARY / "originals" if original else b.LIBRARY)
+    """Export native saved PoB code or XML, or untouched imported XML/code. Join text chunks using next. The XML file is already in the active library."""
+    xml = b.read(build_id, b.ORIGINALS if original else b.LIBRARY)
     return page(b.code(xml) if format == "code" else xml.decode("utf-8-sig"), offset)
 
 

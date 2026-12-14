@@ -1,4 +1,4 @@
-"""Local immutable builds, PoB share format and native XML edits."""
+"""Shared PoB builds, share format and native XML edits."""
 import base64
 import binascii
 import html
@@ -13,7 +13,14 @@ import zlib
 from defusedxml.ElementTree import fromstring
 
 BASE = Path(__file__).resolve().parent
+INBOX = BASE / "builds/inbox"
+ORIGINALS = BASE / "builds/originals"
+LIBRARY_PATH = BASE / ".local/builds-path.txt"
 LIBRARY = BASE / "builds"
+if LIBRARY_PATH.exists():
+    LIBRARY = Path(LIBRARY_PATH.read_text(encoding="utf-8-sig").strip())
+    if not LIBRARY.is_absolute() or not LIBRARY.is_dir():
+        raise ValueError("Set .local/builds-path.txt to an existing absolute PoB folder")
 LIMIT = 16 * 1024 * 1024
 
 
@@ -102,11 +109,11 @@ def code(xml):
 
 
 def read(name, folder=LIBRARY):
-    if (not re.fullmatch(r"[\w -]{1,100}", name) or name != name.strip()
-            or re.fullmatch(r"(?i:con|prn|aux|nul|com\d|lpt\d)", name)):
-        raise ValueError("Use a build name without extension, letters/digits/spaces/_/- only")
+    if (not name.strip() or name in (".", "..") or re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
+            or re.fullmatch(r"(?i:con|prn|aux|nul|conin\$|conout\$|com\d|lpt\d)", name.partition(".")[0].rstrip())):
+        raise ValueError("Use a build ID from list_builds without a path or extension")
     file = folder / (name + ".xml")
-    if file.resolve().parent != folder.resolve() or not file.is_file() or file.stat().st_size > LIMIT:
+    if file.is_symlink() or file.resolve().parent != folder.resolve() or not file.is_file() or file.stat().st_size > LIMIT:
         raise ValueError("Invalid local file")
     xml = file.read_bytes()
     parse(xml)
@@ -119,9 +126,8 @@ def store(xml, title, original=None):
     key = (slug or "build") + "-" + uuid.uuid4().hex[:12]
     LIBRARY.mkdir(exist_ok=True)
     if original is not None:
-        folder = LIBRARY / "originals"
-        folder.mkdir(exist_ok=True)
-        with (folder / (key + ".xml")).open("xb") as f:
+        ORIGINALS.mkdir(parents=True, exist_ok=True)
+        with (ORIGINALS / (key + ".xml")).open("xb") as f:
             f.write(original)
     with (LIBRARY / (key + ".xml")).open("xb") as f:
         f.write(xml)
