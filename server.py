@@ -77,33 +77,41 @@ def select(result, stats):
             "unavailable": [k for k in stats if k not in values]}
 
 
-def save(result, title, original=None):
+def save(result, title, folder, original=None):
     xml = result.pop("xml").encode()
     root = b.parse(xml)
-    return {**select(result, None), "build_id": b.store(xml, title, original),
+    return {**select(result, None), "build_id": b.store(xml, title, original, folder),
             "build": root.find("Build").attrib, "sections": [e.tag for e in root]}
 
 
 @mcp.tool(annotations=READ)
 def list_builds(query: str = "", offset: int = 0) -> dict[str, Any]:
-    """List active library XML names (build IDs without extension) newest first, plus the separate import inbox."""
-    files = (p for p in b.LIBRARY.glob("*.xml") if not p.is_symlink() and p.is_file())
-    entries = sorted(files, key=lambda f: -f.stat().st_mtime)
-    keys = [f.stem for f in entries if query.casefold() in f.stem.casefold()]
-    return {"pob": runtime()[1], "builds": keys[offset:offset+100], "total": len(keys),
+    """List folders and search all builds newest first. Use the full relative ID, e.g. Folder/Name without .xml."""
+    entries, folders = b.library_entries()
+    keys = [key for key in entries if query.casefold() in key.casefold()]
+    return {"pob": runtime()[1], "folders": folders, "builds": keys[offset:offset+100], "total": len(keys),
             "inbox": [p.stem for p in b.INBOX.glob("*.xml")]}
 
 
+@mcp.tool(annotations=WRITE)
+def create_build_folder(folder: str) -> dict[str, str]:
+    """Create a folder inside the build library, including missing parents. Use '/' for nesting. Existing folders are OK."""
+    if not folder:
+        raise ValueError("Specify a folder name")
+    b.library_folder(folder).mkdir(parents=True, exist_ok=True)
+    return {"folder": folder}
+
+
 @mcp.tool(annotations=IMPORT)
-def import_build(source: str, title: str = "", migrate: bool = False) -> dict[str, Any]:
-    """Import PoE2 code, XML, 'file:stem' from builds/inbox, 'original:build_id', public poe.ninja PoE2 share, ladder profile or pob2://poeninja URI. Preserve original XML. migrate explicitly converts old builds/trees via PoB."""
+def import_build(source: str, title: str = "", migrate: bool = False, folder: str = "") -> dict[str, Any]:
+    """Import PoE2 code, XML, 'file:stem' from builds/inbox, 'original:build_id', public poe.ninja PoE2 share, ladder profile or pob2://poeninja URI. Optional relative folder is created on save, default library root. Preserve original XML. migrate explicitly converts old builds/trees via PoB."""
     if source.startswith("file:"):
         xml = b.read(source[5:], b.INBOX)
     elif source.startswith("original:"):
         xml = b.read(source[9:], b.ORIGINALS)
     else:
         xml = b.decode(source)
-    return save(run(xml, save=True, migrate=migrate, edit=migrate), title, xml)
+    return save(run(xml, save=True, migrate=migrate, edit=migrate), title, folder, xml)
 
 
 @mcp.tool(annotations=READ)
@@ -151,8 +159,8 @@ def edit_build(title: str, build_id: str | None = None, level: int | None = None
                specialization: Literal[0, 1, 2, 3] = 0, weapon_set: Literal[1, 2, 3] | None = None,
                equip: dict[str, str | None] | None = None, groups: list[Group] | None = None,
                main_group: int | None = None, config: dict[str, Value] | None = None,
-               patches: list[Patch] | None = None, migrate: bool = False) -> dict[str, Any]:
-    """Create from scratch (omit build_id), copy, or edit a copy. equip maps slot names to full PoB item text or null. groups append gems by grantedEffectId. main_group is 1-based. config maps Input names to values or null to reset. Then patches target one XML element each (inspect_build syntax, attrs null unsets). Finally migrate, select class (resets ascendancy), remove and auto-path allocate node IDs on active tree with specialization 0=shared. Inspect normalized XML, PoB can discard invalid edits."""
+               patches: list[Patch] | None = None, migrate: bool = False, folder: str = "") -> dict[str, Any]:
+    """Create from scratch (omit build_id), copy, or edit a copy. Optional relative folder is created on save, default library root. equip maps slot names to full PoB item text or null. groups append gems by grantedEffectId. main_group is 1-based. config maps Input names to values or null to reset. Then patches target one XML element each (inspect_build syntax, attrs null unsets). Finally migrate, select class (resets ascendancy), remove and auto-path allocate node IDs on active tree with specialization 0=shared. Inspect normalized XML, PoB can discard invalid edits."""
     if level is not None and not 1 <= level <= 100:
         raise ValueError("PoB requires level 1..100")
     if main_group is not None and main_group < 1:
@@ -162,7 +170,7 @@ def edit_build(title: str, build_id: str | None = None, level: int | None = None
     result = run(xml, save=True, migrate=migrate, edit=True, class_name=class_name,
                  ascendancy=ascendancy, allocate=allocate, remove=remove, specialization=specialization,
                  skills=[gem.skill_id for group in groups or [] for gem in group.gems])
-    return save(result, title)
+    return save(result, title, folder)
 
 
 @mcp.tool(annotations=READ)
