@@ -18,6 +18,9 @@ PREVIOUS = LOCAL / "previous"
 PY = ROOT / ".venv/Scripts/python.exe"
 POB = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
 TUNNEL = LOCAL / "tunnel-client.exe"
+TUNNEL_ID = LOCAL / "tunnel-id"
+PORT = 49182
+MCP_URL = f"http://127.0.0.1:{PORT}/mcp"
 
 
 def call(*args, **kwargs):
@@ -114,17 +117,12 @@ def install():
 
 
 def tunnel():
-    ident = LOCAL / "tunnel-id"
-    if not ident.exists():
-        value = input("OpenAI tunnel ID: ").strip()
-        if not re.fullmatch(r"tunnel_[\w-]+", value):
-            raise ValueError("Expected tunnel_...")
-        remember(ident, value)
-    env = os.environ.copy()
-    if not env.get("CONTROL_PLANE_API_KEY"):
-        env["CONTROL_PLANE_API_KEY"] = getpass.getpass("Tunnel runtime key (hidden): ")
-    args = ["--control-plane.tunnel-id", version(ident), "--health.listen-addr", "127.0.0.1:0",
-            "--mcp.server-url", "http://127.0.0.1:49182/mcp"]
+    from tunnel import client_args, read_key, validate_id
+
+    ident = validate_id(version(TUNNEL_ID) or input("OpenAI tunnel ID: ").strip())
+    remember(TUNNEL_ID, ident)
+    key = read_key(ident) or os.environ.get("CONTROL_PLANE_API_KEY") or getpass.getpass("Tunnel runtime key (hidden): ")
+    args, env = client_args(ident, key)
     call(TUNNEL, "doctor", *args, "--explain", env=env)
     call(TUNNEL, "run", *args, env=env)
 
@@ -132,7 +130,7 @@ def tunnel():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["install", "start", "check", "status", "pob", "rollback",
-                                            "update", "client", "tunnel"])
+                                            "update", "client", "tunnel", "launch", "shortcut"])
     parser.add_argument("--tag", help="official PoB tag for pob command")
     args = parser.parse_args()
     os.chdir(ROOT)
@@ -147,7 +145,16 @@ def main():
         case "pob": update_pob(args.tag)
         case "rollback": activate(version(PREVIOUS))
         case "client": client()
-        case "tunnel": tunnel()
+        case "tunnel" | "shortcut":
+            if Path(sys.prefix) != ROOT / ".venv":
+                call(PY, "manage.py", args.command)
+            elif args.command == "shortcut":
+                from launcher import shortcut
+                shortcut()
+            else:
+                tunnel()
+        case "launch":
+            subprocess.Popen([PY.with_name("pythonw.exe"), ROOT / "launcher.py"], cwd=ROOT)
         case "update":
             branch = subprocess.check_output(["git", "branch", "--show-current"]).decode().strip()
             if not branch:

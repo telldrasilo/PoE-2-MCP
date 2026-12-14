@@ -6,8 +6,10 @@
 
 ```powershell
 python manage.py install
-python manage.py start
+python manage.py shortcut
 ```
+
+Откройте **PoE-2-MCP** на рабочем столе или выполните `python manage.py launch`. При первом запуске с ChatGPT введите ID туннеля и ключ в окне лаунчера. Нажмите **Запустить**. В следующий раз ключ подставится из Диспетчера учётных данных Windows. Для локального режима снимите флажок подключения ChatGPT.
 
 [Установка, туннель и обновление](docs/operations.md) · [Инструменты и пример](docs/tools.md) · [Шаблон исследования](docs/research.md)
 
