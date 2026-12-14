@@ -5,12 +5,15 @@
 | Цель и философия | [README](../README.md) |
 | Постоянные правила разработки | [AGENTS](../AGENTS.md) |
 | Текущая задача | [CODEX_TASK](../CODEX_TASK.md), [Issue #1](https://github.com/telldrasilo/PoE-2-MCP/issues/1) |
+| Установка, обновление, откат и ChatGPT | [Эксплуатация](operations.md) |
+| Работа с билдом и примеры | [Инструменты](tools.md) |
+| Запись исследования механики | [Шаблон](research.md) |
 | Устройство и поток данных | [Architecture](architecture.md) |
 | Причины важных решений | [Decisions](decisions.md) |
 | Уроки и неудачные подходы | [Lessons](lessons.md) |
 | История и открытые дефекты | [Commits](https://github.com/telldrasilo/PoE-2-MCP/commits/main/), [PR](https://github.com/telldrasilo/PoE-2-MCP/pulls), [Issues](https://github.com/telldrasilo/PoE-2-MCP/issues) |
 
-После реализации добавить сюда ссылки на фактические команды эксплуатации и краткую справку MCP, а также индекс игровых исследований, когда он появится. Не создавать пустые документы ради структуры. Для поиска использовать GitHub и обычный поиск по Markdown.
+Для поиска используйте GitHub и обычный поиск по Markdown.
 
 ## Правила актуальности
 
