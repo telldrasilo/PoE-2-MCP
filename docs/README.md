@@ -8,6 +8,7 @@
 | Установка, обновление, откат и ChatGPT | [Эксплуатация](operations.md) |
 | Работа с билдом и примеры | [Инструменты](tools.md) |
 | Запись исследования механики | [Шаблон](research.md) |
+| Соло-фарм Атзири в PoE 2 | [Гайд по раскладке храма](guides/atziri-temple-boss-rush.md) |
 | Устройство и поток данных | [Architecture](architecture.md) |
 | Причины важных решений | [Decisions](decisions.md) |
 | Уроки и неудачные подходы | [Lessons](lessons.md) |
